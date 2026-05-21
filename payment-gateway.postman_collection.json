@@ -1,0 +1,162 @@
+{
+  "info": {
+    "_postman_id": "b3e34a6d-e9c5-4d2c-8a1a-3d2f2d96c9c7",
+    "name": "Payment Gateway API",
+    "description": "Postman Collection for the Payment Processing System Backend. Includes requests for initiating payments, fetching payment status, manual retries, webhooks simulation, and health checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/payments/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "payments",
+            "health"
+          ]
+        },
+        "description": "Check the system status, health of database and redis connection, and active circuit breaker states."
+      },
+      "response": []
+    },
+    {
+      "name": "Initiate Payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "if (response && response.payment && response.payment.id) {",
+              "    pm.collectionVariables.set(\"payment_id\", response.payment.id);",
+              "    console.log(\"Saved payment_id:\", response.payment.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}",
+            "description": "Unique key to ensure payment requests are not processed more than once. Postman automatically generates a new UUID via {{$guid}}.",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 1500.00,\n  \"currency\": \"INR\",\n  \"description\": \"Order #12345\",\n  \"metadata\": {\n    \"orderId\": \"12345\",\n    \"customerId\": \"cust-001\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/payments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "payments"
+          ]
+        },
+        "description": "Initiate a new payment. Generates an idempotency key and saves payment details. Captures the payment ID automatically into the `payment_id` collection variable upon successful execution."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Payment Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/payments/{{payment_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "payments",
+            "{{payment_id}}"
+          ]
+        },
+        "description": "Retrieve current payment state machine status (PENDING, PROCESSING, SUCCESS, or FAILED)."
+      },
+      "response": []
+    },
+    {
+      "name": "Manual Retry Payment",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/payments/{{payment_id}}/retry",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "payments",
+            "{{payment_id}}",
+            "retry"
+          ]
+        },
+        "description": "Manually trigger a retry for a stuck or failed payment."
+      },
+      "response": []
+    },
+    {
+      "name": "Simulate Gateway Webhook",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payment_id\": \"{{payment_id}}\",\n  \"event_type\": \"payment.success\",\n  \"payload\": {\n    \"gateway_ref\": \"GW-999-SUCCESS\",\n    \"reason\": null\n  },\n  \"source\": \"Gateway Simulator\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/webhooks",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "webhooks"
+          ]
+        },
+        "description": "Simulates receiving an asynchronous webhook status update callback from the external payment gateway. Can simulate payment.success, payment.failed, or payment.pending events."
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "payment_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
